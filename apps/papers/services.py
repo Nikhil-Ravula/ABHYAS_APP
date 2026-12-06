@@ -98,7 +98,7 @@ def build_iq_pdf_bytes(
             raw_text = '(See attached diagram/file)'
         normalized = unicodedata.normalize('NFKC', raw_text)
 
-        label = f'<b>U{q.unit} ({q.question_type.title()}) Q{q.question_number}:</b>'
+        label = f'<b>Q{q.question_number}.</b>'
         if normalized:
             story.append(Paragraph(f'{label} {escape(normalized)}', normal_style))
         else:
