@@ -499,4 +499,57 @@ class AbhyasAPITests(APITestCase):
         self.assertEqual(len(detail.data['recent_views']), 1)
         self.assertEqual(len(detail.data['bookmarks']), 1)
 
+    @override_settings(
+        CLOUDINARY_CLOUD_NAME='demo-cloud',
+        CLOUDINARY_API_KEY='123456',
+        CLOUDINARY_API_SECRET='secret-value',
+    )
+    @patch('apps.uploads.services.cloudinary_service.cloudinary.uploader.upload')
+    def test_staff_direct_iq_upload_permissions_and_publish(self, mock_upload):
+        png_bytes = make_valid_png_bytes()
+        mock_upload.return_value = {
+            'public_id': 'abhyas/important_questions/q1_img',
+            'resource_type': 'image',
+            'secure_url': 'https://res.cloudinary.com/demo-cloud/image/upload/abhyas/important_questions/q1_img.png',
+            'bytes': len(png_bytes),
+            'format': 'png',
+        }
+
+        # Student denied
+        self._authenticate(self.student)
+        denied = self.client.post(
+            '/api/v1/uploads/admin/important-questions/',
+            {
+                'subject': self.subject_cn.id,
+                'regulation': 'R22',
+                'unit': 1,
+                'question_type': 'long',
+                'questions': json.dumps([{'question_number': 1, 'question_text': 'Explain OSI model.'}]),
+            },
+            format='multipart',
+        )
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Admin publishes directly without approval queue
+        self._authenticate(self.admin_user)
+        img_file = SimpleUploadedFile('diagram.png', png_bytes, content_type='image/png')
+        allowed = self.client.post(
+            '/api/v1/uploads/admin/important-questions/',
+            {
+                'subject': self.subject_cn.id,
+                'regulation': 'R22',
+                'branches': ['CSE'],
+                'unit': 1,
+                'question_type': 'long',
+                'questions': json.dumps([{'question_number': 1, 'question_text': 'Explain TCP/IP.'}]),
+                'file_1': img_file,
+            },
+            format='multipart',
+        )
+        self.assertEqual(allowed.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(allowed.data['important_questions']), 1)
+        self.assertEqual(allowed.data['important_questions'][0]['question_text'], 'Explain TCP/IP.')
+        self.assertTrue(allowed.data['important_questions'][0]['is_image'])
+
+
 

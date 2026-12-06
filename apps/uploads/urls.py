@@ -2,6 +2,7 @@
 from django.urls import path
 
 from .views import (
+    DirectImportantQuestionUploadView,
     DirectPaperUploadView,
     IQSubmissionListCreateView,
     IQSubmissionReviewView,
@@ -17,4 +18,9 @@ urlpatterns = [
     path('review/pyq/<int:pk>/', PYQSubmissionReviewView.as_view(), name='review-pyq'),
     path('review/iq/<int:pk>/', IQSubmissionReviewView.as_view(), name='review-iq'),
     path('admin/papers/', DirectPaperUploadView.as_view(), name='admin-direct-paper-upload'),
+    path(
+        'admin/important-questions/',
+        DirectImportantQuestionUploadView.as_view(),
+        name='admin-direct-iq-upload',
+    ),
 ]

@@ -7,11 +7,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import IsStaffOrSuperuser, IsSuperuser
-from apps.papers.serializers import PaperSerializer
+from apps.papers.serializers import ImportantQuestionSerializer, PaperSerializer
 from apps.uploads.models import IQSubmission, PYQSubmission, SubmissionStatus
 from apps.uploads.services.review_service import review_iq_submission, review_pyq_submission
 
 from .serializers import (
+    DirectImportantQuestionUploadSerializer,
     DirectPaperUploadSerializer,
     IQSubmissionCreateSerializer,
     IQSubmissionSerializer,
@@ -163,6 +164,30 @@ class DirectPaperUploadView(APIView):
         paper = serializer.save()
         return Response(
             {'success': True, 'paper': PaperSerializer(paper).data},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DirectImportantQuestionUploadView(APIView):
+    """Staff/Superuser direct Important Questions upload & publishing endpoint."""
+
+    permission_classes = [IsStaffOrSuperuser]
+    parser_classes = [MultiPartParser, FormParser]
+    throttle_scope = 'uploads'
+
+    @extend_schema(request=DirectImportantQuestionUploadSerializer, responses={201: {'type': 'object'}})
+    def post(self, request):
+        serializer = DirectImportantQuestionUploadSerializer(
+            data=request.data,
+            context={'request': request},
+        )
+        serializer.is_valid(raise_exception=True)
+        items = serializer.save()
+        return Response(
+            {
+                'success': True,
+                'important_questions': ImportantQuestionSerializer(items, many=True).data,
+            },
             status=status.HTTP_201_CREATED,
         )
 
