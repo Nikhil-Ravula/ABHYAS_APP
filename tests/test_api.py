@@ -426,3 +426,77 @@ class AbhyasAPITests(APITestCase):
         self.assertEqual(allowed.status_code, status.HTTP_201_CREATED)
         self.assertEqual(allowed.data['paper']['year'], 2025)
 
+    def test_admin_users_directory_and_activity_tracking(self):
+        # Unauthenticated and student/staff accounts cannot access superuser user analytics
+        self.assertEqual(
+            self.client.get('/api/v1/auth/admin/users/').status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self._authenticate(self.student)
+        self.assertEqual(
+            self.client.get('/api/v1/auth/admin/users/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self._authenticate(self.staff_user)
+        self.assertEqual(
+            self.client.get(f'/api/v1/auth/admin/users/{self.student.id}/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Student performs a search, views a paper, downloads it twice, and bookmarks it
+        self._authenticate(self.student)
+        self.assertEqual(
+            self.client.get('/api/v1/papers/?search=Computer+Networks&regulation=R22').status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.get('/api/v1/papers/important-questions/?search=OSI').status_code,
+            status.HTTP_200_OK,
+        )
+        # Delta sync should NOT add search log entries
+        self.assertEqual(
+            self.client.get('/api/v1/papers/?updated_after=2025-01-01T00:00:00Z').status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.get(f'/api/v1/papers/{self.paper_cn.id}/').status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.post(f'/api/v1/papers/{self.paper_cn.id}/track-download/').status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.post(f'/api/v1/papers/{self.paper_cn.id}/track-download/').status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.post('/api/v1/bookmarks/', {'paper_id': self.paper_cn.id}, format='json').status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        # Superuser lists users and inspects student's searches and downloads
+        self._authenticate(self.admin_user)
+        listing = self.client.get('/api/v1/auth/admin/users/?search=alice')
+        self.assertEqual(listing.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(listing.data['total_users'], 4)
+        self.assertEqual(len(listing.data['users']), 1)
+        alice_summary = listing.data['users'][0]
+        self.assertEqual(alice_summary['username'], 'alice')
+        self.assertEqual(alice_summary['searches_count'], 2)
+        self.assertEqual(alice_summary['downloads_count'], 1)
+        self.assertEqual(alice_summary['bookmarks_count'], 1)
+
+        detail = self.client.get(f'/api/v1/auth/admin/users/{self.student.id}/')
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(detail.data['recent_searches']), 2)
+        self.assertEqual(detail.data['recent_searches'][0]['query'], 'OSI')
+        self.assertEqual(detail.data['recent_searches'][1]['query'], 'Computer Networks')
+        self.assertEqual(detail.data['recent_searches'][1]['regulation'], 'R22')
+        self.assertEqual(len(detail.data['downloaded_papers']), 1)
+        self.assertEqual(detail.data['downloaded_papers'][0]['paper_id'], self.paper_cn.id)
+        self.assertEqual(detail.data['downloaded_papers'][0]['download_count'], 2)
+        self.assertEqual(len(detail.data['recent_views']), 1)
+        self.assertEqual(len(detail.data['bookmarks']), 1)
+
+

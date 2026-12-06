@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from apps.academics.models import Subject
 from apps.academics.views import filter_by_id_or_code
-from apps.bookmarks.models import Bookmark, RecentPaperView
+from apps.bookmarks.models import Bookmark, RecentPaperView, UserPaperDownload, UserSearchLog
 from apps.uploads.services.validators import sanitize_filename
 
 from .models import ImportantQuestion, Paper
@@ -34,6 +34,42 @@ def _base_papers_queryset(user):
     else:
         qs = qs.annotate(is_bookmarked=Value(False, output_field=BooleanField()))
     return qs
+
+
+def _record_user_search(
+    request,
+    *,
+    scope: str,
+    query: str = '',
+    regulation: str = '',
+    branch: str = '',
+    year: str = '',
+    paper_type: str = '',
+    unit: str = '',
+    question_type: str = '',
+) -> None:
+    """Log meaningful user search/filter requests (excluding pagination and delta syncs)."""
+    user = getattr(request, 'user', None)
+    if not user or not user.is_authenticated:
+        return
+    if request.query_params.get('updated_after', '').strip():
+        return
+    page = request.query_params.get('page', '').strip()
+    if page and page != '1':
+        return
+    if not any([query, regulation, branch, year, paper_type, unit, question_type]):
+        return
+    UserSearchLog.objects.create(
+        user=user,
+        scope=scope,
+        query=query[:200],
+        regulation=regulation[:32],
+        branch=branch[:32],
+        year=year[:16],
+        paper_type=paper_type[:32],
+        unit=unit[:16],
+        question_type=question_type[:32],
+    )
 
 
 class PaperListView(generics.ListAPIView):
@@ -77,6 +113,16 @@ class PaperListView(generics.ListAPIView):
             if dt is not None:
                 qs = qs.filter(updated_at__gte=dt)
 
+        _record_user_search(
+            self.request,
+            scope=UserSearchLog.SCOPE_PAPERS,
+            query=search,
+            regulation=regulation,
+            branch=branch,
+            year=year,
+            paper_type=paper_type,
+        )
+
         return qs.distinct().order_by('-year', '-created_at')
 
 
@@ -103,6 +149,15 @@ class PaperTrackDownloadView(APIView):
     def post(self, request, pk: int):
         paper = get_object_or_404(Paper, pk=pk, is_active=True)
         Paper.objects.filter(pk=paper.pk).update(download_count=F('download_count') + 1)
+        user_dl, created = UserPaperDownload.objects.get_or_create(
+            user=request.user,
+            paper=paper,
+        )
+        if not created:
+            UserPaperDownload.objects.filter(pk=user_dl.pk).update(
+                download_count=F('download_count') + 1,
+                downloaded_at=timezone.now(),
+            )
         paper.refresh_from_db(fields=['download_count'])
         return Response(
             {
@@ -249,6 +304,15 @@ class ImportantQuestionListView(generics.ListAPIView):
                 | Q(hashtags__icontains=search)
                 | Q(question_text__icontains=search)
             )
+        _record_user_search(
+            self.request,
+            scope=UserSearchLog.SCOPE_IQ,
+            query=search,
+            regulation=regulation,
+            branch=branch,
+            unit=unit,
+            question_type=question_type,
+        )
         return qs.distinct().order_by('subject__name', 'unit', 'question_type', 'question_number')
 
 

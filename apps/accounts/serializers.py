@@ -156,3 +156,30 @@ class ChangePasswordSerializer(serializers.Serializer):
         user.save(update_fields=['password', 'updated_at'])
         return user
 
+
+class AdminUserSummarySerializer(UserProfileSerializer):
+    """Superuser user directory entry with aggregated activity counts."""
+
+    searches_count = serializers.IntegerField(read_only=True, default=0)
+    downloads_count = serializers.IntegerField(read_only=True, default=0)
+    views_count = serializers.IntegerField(read_only=True, default=0)
+    bookmarks_count = serializers.IntegerField(read_only=True, default=0)
+    submissions_count = serializers.SerializerMethodField()
+
+    class Meta(UserProfileSerializer.Meta):
+        fields = UserProfileSerializer.Meta.fields + (
+            'is_active',
+            'last_login',
+            'searches_count',
+            'downloads_count',
+            'views_count',
+            'bookmarks_count',
+            'submissions_count',
+        )
+
+    def get_submissions_count(self, obj) -> int:
+        pyq = getattr(obj, 'pyq_submissions_count', 0) or 0
+        iq = getattr(obj, 'iq_submissions_count', 0) or 0
+        return int(pyq) + int(iq)
+
+
