@@ -634,5 +634,51 @@ class AbhyasAPITests(APITestCase):
                 self.assertIn('ABHYAS-v1.2.3.apk', apk_resp['Content-Disposition'])
                 self.assertEqual(b''.join(apk_resp.streaming_content), apk_bytes)
 
+    def test_admin_iq_group_delete_permissions_and_cleanup(self):
+        iq1 = ImportantQuestion.objects.create(
+            subject=self.subject_cn,
+            regulation=self.reg_r22,
+            unit=1,
+            question_type='long',
+            question_number=1,
+            question_text='Explain OSI model.',
+            attachment_public_id='iq/osi_diagram_1',
+            attachment_resource_type='image',
+            attachment_url='https://res.cloudinary.com/demo/image/upload/iq/osi_diagram_1.png',
+        )
+        iq1.branches.add(self.branch_cse)
+        iq_other = ImportantQuestion.objects.create(
+            subject=self.subject_cn,
+            regulation=self.reg_r22,
+            unit=2,
+            question_type='short',
+            question_number=1,
+            question_text='Define ARP.',
+        )
+
+        url = (
+            f'/api/v1/uploads/admin/important-questions/delete-group/'
+            f'?subject_id={self.subject_cn.id}&regulation={self.reg_r22.code}&unit=1&question_type=long'
+        )
+        self.client.credentials()
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self._authenticate(self.student)
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_403_FORBIDDEN)
+
+        self._authenticate(self.staff_user)
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_403_FORBIDDEN)
+
+        self._authenticate(self.admin_user)
+        with patch('apps.uploads.views.delete_asset') as mock_del:
+            with self.captureOnCommitCallbacks(execute=True):
+                res = self.client.delete(url)
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['deleted_count'], 1)
+        self.assertFalse(ImportantQuestion.objects.filter(pk=iq1.id).exists())
+        self.assertTrue(ImportantQuestion.objects.filter(pk=iq_other.id).exists())
+        mock_del.assert_called_once_with('iq/osi_diagram_1', resource_type='image')
+
 
 

@@ -1,4 +1,5 @@
 """API views for student PYQ/IQ submissions, admin review queue, and direct staff uploads."""
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
@@ -7,8 +8,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import IsStaffOrSuperuser, IsSuperuser
+from apps.papers.models import ImportantQuestion
 from apps.papers.serializers import ImportantQuestionSerializer, PaperSerializer
 from apps.uploads.models import IQSubmission, PYQSubmission, SubmissionStatus
+from apps.uploads.services.cloudinary_service import delete_asset
 from apps.uploads.services.review_service import review_iq_submission, review_pyq_submission
 
 from .serializers import (
@@ -190,4 +193,76 @@ class DirectImportantQuestionUploadView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class AdminImportantQuestionGroupDeleteView(APIView):
+    """Superuser-only deletion of a unit/type Important Questions group and its Cloudinary assets."""
+
+    permission_classes = [IsSuperuser]
+
+    @extend_schema(responses={200: {'type': 'object'}})
+    def delete(self, request):
+        subject_raw = (request.query_params.get('subject_id') or '').strip()
+        regulation = (request.query_params.get('regulation') or '').strip()
+        unit_raw = (request.query_params.get('unit') or '').strip()
+        question_type = (request.query_params.get('question_type') or '').strip().lower()
+
+        if (
+            not subject_raw.isdigit()
+            or not regulation
+            or not unit_raw.isdigit()
+            or question_type not in {'short', 'long'}
+        ):
+            return Response(
+                {
+                    'success': False,
+                    'error': {
+                        'code': 'validation_error',
+                        'message': 'subject_id, regulation, unit, and question_type (short|long) are required.',
+                    },
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        unit = int(unit_raw)
+        if unit < 1 or unit > 5:
+            return Response(
+                {
+                    'success': False,
+                    'error': {'code': 'validation_error', 'message': 'unit must be between 1 and 5.'},
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            qs = ImportantQuestion.objects.filter(
+                subject_id=int(subject_raw),
+                regulation__code__iexact=regulation,
+                unit=unit,
+                question_type=question_type,
+                is_active=True,
+            )
+            assets = [
+                (iq.attachment_public_id, iq.attachment_resource_type or 'image')
+                for iq in qs
+                if iq.attachment_public_id
+            ]
+            _, deleted_breakdown = qs.delete()
+            deleted_count = deleted_breakdown.get(ImportantQuestion._meta.label, 0)
+            if deleted_count == 0:
+                return Response(
+                    {
+                        'success': False,
+                        'error': {'code': 'not_found', 'message': 'Important question group not found.'},
+                    },
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            if assets:
+                transaction.on_commit(
+                    lambda to_delete=assets: [
+                        delete_asset(pid, resource_type=rtype) for pid, rtype in to_delete
+                    ]
+                )
+
+        return Response({'success': True, 'deleted_count': deleted_count})
 

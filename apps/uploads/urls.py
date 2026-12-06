@@ -2,6 +2,7 @@
 from django.urls import path
 
 from .views import (
+    AdminImportantQuestionGroupDeleteView,
     DirectImportantQuestionUploadView,
     DirectPaperUploadView,
     IQSubmissionListCreateView,
@@ -22,5 +23,10 @@ urlpatterns = [
         'admin/important-questions/',
         DirectImportantQuestionUploadView.as_view(),
         name='admin-direct-iq-upload',
+    ),
+    path(
+        'admin/important-questions/delete-group/',
+        AdminImportantQuestionGroupDeleteView.as_view(),
+        name='admin-iq-group-delete',
     ),
 ]
