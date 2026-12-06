@@ -129,12 +129,14 @@ def build_iq_pdf_bytes(
         HRFlowable(width='100%', thickness=1, color=grey),
         Spacer(1, 8),
         Paragraph(
-            '<b>Note:</b> These questions are curated from previous papers and reference material. '
-            'Always cross-check with your official syllabus.',
+            '<b>Please Note:</b> Based on previous examination trends, the probability of these '
+            'Important Questions appearing in the examination is approximately <b>50%</b>. '
+            'Use these to focus your revision, and be sure to cover your complete official syllabus '
+            'for the best results.',
             note_style,
         ),
         Spacer(1, 14),
-        Paragraph('ALL THE BEST', footer_style),
+        Paragraph('ALL THE BEST!', footer_style),
     ])
 
     doc.build(story, onFirstPage=_draw_page_border, onLaterPages=_draw_page_border)
