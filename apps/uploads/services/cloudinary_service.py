@@ -7,6 +7,7 @@ from datetime import datetime, timezone as dt_timezone
 
 import cloudinary
 import cloudinary.uploader
+import cloudinary.utils
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -83,7 +84,10 @@ def configure_cloudinary() -> None:
     if proxy_url:
         config_kwargs['api_proxy'] = proxy_url.strip()
 
-    cloudinary.config(**config_kwargs)
+    cfg = cloudinary.config(**config_kwargs)
+    if proxy_url:
+        # cloudinary.uploader caches _http at import time before proxy config is applied.
+        cloudinary.uploader._http = cloudinary.utils.get_http_connector(cfg, cloudinary.CERT_KWARGS)
 
 
 def _upload_validated_file(

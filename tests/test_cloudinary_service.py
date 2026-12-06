@@ -106,8 +106,9 @@ class CloudinaryServiceTests(TestCase):
         CLOUDINARY_API_SECRET='secret-value',
     )
     @patch.dict(os.environ, {'HTTPS_PROXY': 'http://proxy.server:3128'})
+    @patch('apps.uploads.services.cloudinary_service.cloudinary.utils.get_http_connector')
     @patch('apps.uploads.services.cloudinary_service.cloudinary.config')
-    def test_configure_cloudinary_respects_proxy_env(self, mock_config):
+    def test_configure_cloudinary_respects_proxy_env(self, mock_config, mock_connector):
         configure_cloudinary()
         mock_config.assert_called_once_with(
             cloud_name='demo-cloud',
@@ -116,6 +117,7 @@ class CloudinaryServiceTests(TestCase):
             secure=True,
             api_proxy='http://proxy.server:3128',
         )
+        mock_connector.assert_called_once()
 
     @override_settings(
         CLOUDINARY_CLOUD_NAME='demo-cloud',
