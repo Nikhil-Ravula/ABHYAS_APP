@@ -551,5 +551,39 @@ class AbhyasAPITests(APITestCase):
         self.assertEqual(allowed.data['important_questions'][0]['question_text'], 'Explain TCP/IP.')
         self.assertTrue(allowed.data['important_questions'][0]['is_image'])
 
+    def test_app_info_read_and_superuser_update(self):
+        self.assertEqual(self.client.get('/api/v1/info/').status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self._authenticate(self.student)
+        get_res = self.client.get('/api/v1/info/')
+        self.assertEqual(get_res.status_code, status.HTTP_200_OK)
+        self.assertIn('about_us', get_res.data['info'])
+        self.assertIn('contact_us', get_res.data['info'])
+
+        # Student & staff cannot edit AppInfo
+        self.assertEqual(
+            self.client.patch('/api/v1/info/', {'about_us': 'Hacked'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self._authenticate(self.staff_user)
+        self.assertEqual(
+            self.client.patch('/api/v1/info/', {'about_us': 'Staff edit'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Superuser updates About Us & Contact Us
+        self._authenticate(self.admin_user)
+        upd = self.client.patch(
+            '/api/v1/info/',
+            {
+                'about_us': 'ABHYAS JNTU Study Portal',
+                'contact_us': 'Email: support@abhyas.in',
+            },
+            format='json',
+        )
+        self.assertEqual(upd.status_code, status.HTTP_200_OK)
+        self.assertEqual(upd.data['info']['about_us'], 'ABHYAS JNTU Study Portal')
+        self.assertEqual(upd.data['info']['contact_us'], 'Email: support@abhyas.in')
+
 
 

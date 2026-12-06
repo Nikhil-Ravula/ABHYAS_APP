@@ -2,9 +2,12 @@
 from django.db import connections
 from django.db.utils import OperationalError
 from drf_spectacular.utils import extend_schema
-from rest_framework import permissions, status
+from rest_framework import permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from .models import AppInfo
+from .permissions import IsSuperuser
 
 
 class HealthCheckView(APIView):
@@ -36,4 +39,37 @@ class HealthCheckView(APIView):
             },
             status=http_status,
         )
+
+
+class AppInfoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AppInfo
+        fields = ('about_us', 'contact_us', 'updated_at')
+        read_only_fields = ('updated_at',)
+
+
+class AppInfoView(APIView):
+    """Read (any authenticated user) or update (superuser) About Us & Contact Us content."""
+
+    def get_permissions(self):
+        if self.request.method in ('PATCH', 'PUT'):
+            return [IsSuperuser()]
+        return [permissions.IsAuthenticated()]
+
+    @extend_schema(responses={200: AppInfoSerializer})
+    def get(self, request):
+        info = AppInfo.get_solo()
+        return Response({'success': True, 'info': AppInfoSerializer(info).data})
+
+    @extend_schema(request=AppInfoSerializer, responses={200: AppInfoSerializer})
+    def patch(self, request):
+        info = AppInfo.get_solo()
+        serializer = AppInfoSerializer(info, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({'success': True, 'info': serializer.data})
+
+    @extend_schema(request=AppInfoSerializer, responses={200: AppInfoSerializer})
+    def put(self, request):
+        return self.patch(request)
 
