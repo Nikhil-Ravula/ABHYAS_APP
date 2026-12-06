@@ -552,7 +552,10 @@ class AbhyasAPITests(APITestCase):
         self.assertTrue(allowed.data['important_questions'][0]['is_image'])
 
     def test_app_info_read_and_superuser_update(self):
-        self.assertEqual(self.client.get('/api/v1/info/').status_code, status.HTTP_401_UNAUTHORIZED)
+        # Public GET allows startup update check even before login
+        anon_get = self.client.get('/api/v1/info/')
+        self.assertEqual(anon_get.status_code, status.HTTP_200_OK)
+        self.assertIn('latest_version', anon_get.data['info'])
 
         self._authenticate(self.student)
         get_res = self.client.get('/api/v1/info/')
@@ -571,19 +574,65 @@ class AbhyasAPITests(APITestCase):
             status.HTTP_403_FORBIDDEN,
         )
 
-        # Superuser updates About Us & Contact Us
+        # Superuser cannot set non-HTTPS update URL
         self._authenticate(self.admin_user)
+        bad_url = self.client.patch(
+            '/api/v1/info/',
+            {'update_url': 'http://insecure.example.com/app.apk'},
+            format='json',
+        )
+        self.assertEqual(bad_url.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Superuser updates About Us, Contact Us, and App Update fields
         upd = self.client.patch(
             '/api/v1/info/',
             {
                 'about_us': 'ABHYAS JNTU Study Portal',
                 'contact_us': 'Email: support@abhyas.in',
+                'latest_version': '1.0.1',
+                'update_url': 'https://example.com/abhyas-1.0.1.apk',
+                'force_update': True,
             },
             format='json',
         )
         self.assertEqual(upd.status_code, status.HTTP_200_OK)
         self.assertEqual(upd.data['info']['about_us'], 'ABHYAS JNTU Study Portal')
         self.assertEqual(upd.data['info']['contact_us'], 'Email: support@abhyas.in')
+        self.assertEqual(upd.data['info']['latest_version'], '1.0.1')
+        self.assertEqual(upd.data['info']['update_url'], 'https://example.com/abhyas-1.0.1.apk')
+        self.assertTrue(upd.data['info']['force_update'])
+
+    def test_app_release_manifest_and_apk_download(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from django.test import override_settings
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            releases_dir = Path(tmp_dir)
+            with override_settings(APP_RELEASES_DIR=releases_dir):
+                missing_resp = self.client.get('/api/v1/app/latest.apk')
+                self.assertEqual(missing_resp.status_code, status.HTTP_404_NOT_FOUND)
+
+                (releases_dir / 'version.json').write_text(
+                    json.dumps({'version': '1.2.3', 'force_update': True}),
+                    encoding='utf-8',
+                )
+                apk_bytes = b'PK\x03\x04fake-apk-binary'
+                (releases_dir / 'abhyas-latest.apk').write_bytes(apk_bytes)
+
+                info_resp = self.client.get('/api/v1/info/')
+                self.assertEqual(info_resp.status_code, status.HTTP_200_OK)
+                info_payload = info_resp.data['info']
+                self.assertEqual(info_payload['latest_version'], '1.2.3')
+                self.assertTrue(info_payload['force_update'])
+                self.assertTrue(info_payload['update_url'].endswith('/api/v1/app/latest.apk'))
+
+                apk_resp = self.client.get('/api/v1/app/latest.apk')
+                self.assertEqual(apk_resp.status_code, status.HTTP_200_OK)
+                self.assertEqual(apk_resp['Content-Type'], 'application/vnd.android.package-archive')
+                self.assertIn('ABHYAS-v1.2.3.apk', apk_resp['Content-Disposition'])
+                self.assertEqual(b''.join(apk_resp.streaming_content), apk_bytes)
 
 
 

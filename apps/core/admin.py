@@ -10,6 +10,6 @@ admin.site.index_title = 'Content & Submission Management'
 
 @admin.register(AppInfo)
 class AppInfoAdmin(admin.ModelAdmin):
-    list_display = ('__str__', 'updated_at')
+    list_display = ('__str__', 'latest_version', 'force_update', 'updated_at')
     readonly_fields = ('updated_at',)
 

@@ -10,10 +10,13 @@ DEFAULT_CONTACT_US = 'Contact details have not been updated by the admin yet.'
 
 
 class AppInfo(models.Model):
-    """Singleton record storing admin-editable About Us and Contact Us information."""
+    """Singleton record storing admin-editable About Us, Contact Us, and App Update info."""
 
     about_us = models.TextField(blank=True, default=DEFAULT_ABOUT_US)
     contact_us = models.TextField(blank=True, default=DEFAULT_CONTACT_US)
+    latest_version = models.CharField(max_length=32, default='1.0.0')
+    update_url = models.URLField(max_length=500, blank=True, default='')
+    force_update = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
