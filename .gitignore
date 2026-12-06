@@ -6,6 +6,7 @@
 **/.env
 **/.env.*
 !**/.env.example
+!**/.env.*.example
 
 # Python & Django
 __pycache__/
@@ -61,9 +62,9 @@ key.properties
 private/
 secrets/
 
-# Local uploads & media
-uploads/
-media/
+# Local uploads & media (root-anchored so apps/uploads/ is never ignored)
+/uploads/
+/media/
 staticfiles/
 
 # Test & coverage
