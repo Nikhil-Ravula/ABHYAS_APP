@@ -168,9 +168,6 @@ class AppApkDownloadView(APIView):
 
 def landing_page(request):
     """Public web landing page introducing ABHYAS with direct APK download."""
-    from apps.academics.models import Subject
-    from apps.papers.models import ImportantQuestion, Paper
-
     manifest = _read_release_manifest()
     app_version = str(manifest.get('version') or '').strip() or '1.0.0'
 
@@ -179,9 +176,6 @@ def landing_page(request):
         'and unit-wise Important Questions anytime — online and offline.'
     )
     contact_us = 'Reach out through the ABHYAS Android app for support and feedback.'
-    papers_count = 0
-    subjects_count = 0
-    iq_count = 0
 
     try:
         info = AppInfo.get_solo()
@@ -191,9 +185,6 @@ def landing_page(request):
             contact_us = info.contact_us.strip()
         if not manifest.get('version') and info.latest_version.strip():
             app_version = info.latest_version.strip()
-        papers_count = Paper.objects.filter(is_active=True).count()
-        subjects_count = Subject.objects.filter(is_active=True).count()
-        iq_count = ImportantQuestion.objects.filter(is_active=True).count()
     except OperationalError:
         pass
 
@@ -215,9 +206,6 @@ def landing_page(request):
             'download_url': reverse('v1:app-latest-apk'),
             'about_us': about_us,
             'contact_us': contact_us,
-            'papers_count': papers_count,
-            'subjects_count': subjects_count,
-            'iq_count': iq_count,
         },
     )
 

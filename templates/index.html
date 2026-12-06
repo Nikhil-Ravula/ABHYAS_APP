@@ -374,35 +374,6 @@
       font-size: 0.68rem;
     }
 
-    /* Stats */
-    .stats {
-      margin: 18px 0 46px;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-    }
-
-    .stat-card {
-      background: rgba(19, 31, 56, 0.72);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 20px;
-      text-align: center;
-    }
-
-    .stat-value {
-      font-size: 1.55rem;
-      font-weight: 800;
-      color: #ffffff;
-      line-height: 1.2;
-    }
-
-    .stat-label {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      margin-top: 4px;
-    }
-
     /* Sections */
     .section {
       padding: 34px 0;
@@ -562,10 +533,6 @@
         grid-template-columns: repeat(2, 1fr);
       }
 
-      .stats {
-        grid-template-columns: repeat(2, 1fr);
-      }
-
       .steps-grid {
         grid-template-columns: 1fr;
       }
@@ -713,29 +680,9 @@
       </div>
     </section>
 
-    <section class="stats" aria-label="Portal summary">
-      <div class="stat-card">
-        <div class="stat-value">{{ papers_count }}</div>
-        <div class="stat-label">Question Papers</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ subjects_count }}</div>
-        <div class="stat-label">Subjects Indexed</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ iq_count }}</div>
-        <div class="stat-label">Important Questions</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">v{{ app_version }}</div>
-        <div class="stat-label">Latest Android App</div>
-      </div>
-    </section>
-
     <section class="section">
       <div class="section-head">
-        <h2>Everything Built for Exam Revision</h2>
-        <p>Fast access on campus Wi-Fi, mobile data, or completely offline before exams.</p>
+        <h2>Everything Built for Exam</h2>
       </div>
       <div class="cards-grid">
         <div class="card">
