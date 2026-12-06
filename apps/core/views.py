@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db import connections
 from django.db.utils import OperationalError
 from django.http import FileResponse
+from django.shortcuts import render
 from django.urls import reverse
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers, status
@@ -163,4 +164,60 @@ class AppApkDownloadView(APIView):
         )
         response['Content-Length'] = str(apk_path.stat().st_size)
         return response
+
+
+def landing_page(request):
+    """Public web landing page introducing ABHYAS with direct APK download."""
+    from apps.academics.models import Subject
+    from apps.papers.models import ImportantQuestion, Paper
+
+    manifest = _read_release_manifest()
+    app_version = str(manifest.get('version') or '').strip() or '1.0.0'
+
+    about_us = (
+        'ABHYAS helps engineering students access Previous Year Question Papers '
+        'and unit-wise Important Questions anytime — online and offline.'
+    )
+    contact_us = 'Reach out through the ABHYAS Android app for support and feedback.'
+    papers_count = 0
+    subjects_count = 0
+    iq_count = 0
+
+    try:
+        info = AppInfo.get_solo()
+        if info.about_us.strip():
+            about_us = info.about_us.strip()
+        if info.contact_us.strip():
+            contact_us = info.contact_us.strip()
+        if not manifest.get('version') and info.latest_version.strip():
+            app_version = info.latest_version.strip()
+        papers_count = Paper.objects.filter(is_active=True).count()
+        subjects_count = Subject.objects.filter(is_active=True).count()
+        iq_count = ImportantQuestion.objects.filter(is_active=True).count()
+    except OperationalError:
+        pass
+
+    apk_path = _releases_dir() / 'abhyas-latest.apk'
+    apk_available = apk_path.is_file()
+    apk_size_mb = (
+        f'{apk_path.stat().st_size / (1024 * 1024):.1f} MB'
+        if apk_available
+        else ''
+    )
+
+    return render(
+        request,
+        'index.html',
+        {
+            'app_version': app_version,
+            'apk_available': apk_available,
+            'apk_size_mb': apk_size_mb,
+            'download_url': reverse('v1:app-latest-apk'),
+            'about_us': about_us,
+            'contact_us': contact_us,
+            'papers_count': papers_count,
+            'subjects_count': subjects_count,
+            'iq_count': iq_count,
+        },
+    )
 

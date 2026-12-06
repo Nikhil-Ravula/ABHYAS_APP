@@ -5,6 +5,8 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.core.views import landing_page
+
 ADMIN_URL_PATH = os.environ.get('DJANGO_ADMIN_URL', 'admin/').lstrip('/')
 
 api_v1_patterns = [
@@ -23,6 +25,7 @@ if getattr(settings, 'ENABLE_API_DOCS', False):
     ]
 
 urlpatterns = [
+    path('', landing_page, name='home'),
     path(ADMIN_URL_PATH, admin.site.urls),
     path('api/v1/', include((api_v1_patterns, 'v1'), namespace='v1')),
 ]

@@ -2,10 +2,11 @@
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework import status
 
 
@@ -22,6 +23,19 @@ class HealthCheckTests(TestCase):
     def test_openapi_schema_accessible_in_local_mode(self):
         response = self.client.get('/api/v1/schema/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_landing_page_renders_with_download_link(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            releases_dir = Path(tmp_dir)
+            (releases_dir / 'version.json').write_text('{"version": "1.0.3"}', encoding='utf-8')
+            (releases_dir / 'abhyas-latest.apk').write_bytes(b'PK\x03\x04' + b'\x00' * 1024)
+            with override_settings(APP_RELEASES_DIR=releases_dir):
+                response = self.client.get('/')
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                html = response.content.decode('utf-8')
+                self.assertIn('ABHYAS', html)
+                self.assertIn('v1.0.3', html)
+                self.assertIn('/api/v1/app/latest.apk', html)
 
 
 class ProductionSettingsSecurityTests(TestCase):
